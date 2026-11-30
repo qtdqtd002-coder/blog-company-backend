@@ -96,6 +96,8 @@ function chk(name, ok, got) {
     chk('다른 달력의 같은 id = 409', r.s === 409, r);
     r = await call('GET', '/cal/yeongdo', undefined, T(T1));
     chk('영도 달력은 비어 있다(격리)', r.s === 200 && r.j.entries.length === 0 && r.j.name === '영도', r);
+    r = await call('GET', '/cal/damong', undefined, T(T1));
+    chk('김다몽 달력(2026-11-30 합류) = 비어 있고 이름이 김다몽(격리)', r.s === 200 && r.j.entries.length === 0 && r.j.name === '김다몽', r);
 
     /* ── 동시 쓰기(유실 없음) ── */
     const many = [];

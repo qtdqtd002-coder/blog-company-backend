@@ -17,7 +17,7 @@
                  쿠키를 못 싣는 요청이라 잠그면 봄딩·영도 붙여넣기 사진이 전부 빠진다(naver-npaste.js 가 text/html + 절대 주소 img 로 복사).
                  주소를 모르면 못 찾는다 — 목록(posts.json)과 글 본문은 잠겨 있다.
      · 회원  : 도구함·달력 코드(_toolbox·_cal·app)·트렌드(_trend/trend*.json — 로그인한 모두에게 공유, 11-23 결정)
-     · 작성자 폴더(봄딩/·영도/·하루살이/) : 관리자 또는 그 작성자 계정만. _qa 조각은 관리자만.
+     · 작성자 폴더(봄딩/·영도/·하루살이/·김다몽/) : 관리자 또는 그 작성자 계정만. _qa 조각은 관리자만.
      · 그 밖 : 관리자만(회원·작성자는 404 — 있는지도 알리지 않는다)
      비로그인 → 401(화면 이동 요청이면 302 → / 로그인 화면)
    ============================================================================ */
@@ -25,7 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 
-const AUTHORS = ['봄딩', '영도', '하루살이'];
+const AUTHORS = ['봄딩', '영도', '하루살이', '김다몽'];
 const IMG = /\.(png|jpe?g|webp|gif|svg|avif|ico)$/i;
 const OPEN_FILES = new Set(['/', '/index.html', '/404.html', '/robots.txt', '/site.webmanifest', '/sw.js', '/favicon.ico']);
 const OPEN_PREFIX = ['/_vendor/', '/_design/', '/pwa-assets/'];

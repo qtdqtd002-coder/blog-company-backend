@@ -38,7 +38,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 
-const WRITERS = { bomding: '봄딩', yeongdo: '영도' };   // URL 은 영문 키(한글 경로 인코딩 함정 회피), 화면 이름은 값
+const WRITERS = { bomding: '봄딩', yeongdo: '영도', damong: '김다몽' };   // URL 은 영문 키(한글 경로 인코딩 함정 회피), 화면 이름은 값
 const ENTRY_MAX = 5000;             // 작성자당 일감 상한(디스크 보호)
 const TOKENS_MAX = 20;              // 기억하는 기기 수 — 넘으면 가장 오래된 기기부터 잠긴다
 const PASS_MIN = 6;
@@ -128,7 +128,7 @@ function attach(r, store, deps) {
   function writerOf(req, res) {
     const w = String(req.params.writer || '');
     if (!Object.prototype.hasOwnProperty.call(WRITERS, w)) {
-      res.status(404).json({ error: '없는 달력: ' + w + ' (bomding | yeongdo)' });
+      res.status(404).json({ error: '없는 달력: ' + w + ' (bomding | yeongdo | damong)' });
       return null;
     }
     return w;
@@ -241,7 +241,7 @@ function attach(r, store, deps) {
      그 밖의 계정은 'u:<아이디>'. 로그인이 곧 잠금이라 이 경로엔 캘린더 암호가 없다(옛 공용 경로 /cal/bomding … 은 전환 기간용).
      관리자는 모든 달력을 읽는다(GET /cal/list · /cal/c/:calId). 원장 필드 writer 에 calId 를 그대로 담는다(이전 작업 0). */
   const KEY_OF_WRITER = {}; Object.keys(WRITERS).forEach((k) => { KEY_OF_WRITER[WRITERS[k]] = k; });
-  const CAL_ID_RE = /^(bomding|yeongdo|u:[a-z0-9_]{4,20})$/;
+  const CAL_ID_RE = /^(bomding|yeongdo|damong|u:[a-z0-9_]{4,20})$/;
   function calIdOfWho(who) {
     if (!who || who.via !== 'user') return null;
     if (who.role === 'writer' && who.writer && KEY_OF_WRITER[who.writer]) return KEY_OF_WRITER[who.writer];

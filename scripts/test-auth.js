@@ -93,6 +93,8 @@ function chk(name, ok, got) {
     chk('bobby 승인(일반 회원 기본)', r.s === 200 && r.j.user.role === 'member', r);
     r = await call('POST', '/auth/admin/users', { username: 'yd_user', password: 'yd-pass-1234', nick: '영도님', role: 'writer', writer: '영도' }, ADM);
     chk('영도 작성자 계정', r.s === 201, r);
+    r = await call('POST', '/auth/admin/users', { username: 'dm_user', password: 'dm-pass-1234', nick: '다몽님', role: 'writer', writer: '김다몽' }, ADM);
+    chk('김다몽 작성자 계정 생성 허용(역할 매핑만 — 운영 계정은 별도)', (r.s === 201 || r.s === 200) && r.j.user && r.j.user.writer === '김다몽', r);
 
     let a = await login('alice'); const ALICE = a.j.token;
     let b = await login('bobby'); const BOBBY = b.j.token;

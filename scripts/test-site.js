@@ -89,6 +89,9 @@ function chk(name, ok, got) {
     r = await gate('/영도/림버스/주제/영도_미리보기_b.html', BD); chk('봄딩 계정 → 영도 글 = 404', r.s === 404, r.s);
     r = await gate('/영도/림버스/주제/영도_미리보기_b.html', YD); chk('영도 계정 → 영도 글 = 204', r.s === 204, r.s);
     r = await gate('/봄딩/애니모/주제/봄딩_미리보기_a.html', MB); chk('회원 → 작성자 글 = 404', r.s === 404, r.s);
+    r = await gate('/김다몽/림버스/주제/김다몽_미리보기_c.html', BD); chk('봄딩 계정 → 김다몽 글 = 404(작성자 폴더 격리)', r.s === 404, r.s);
+    r = await gate('/김다몽/림버스/주제/김다몽_미리보기_c.html', ADM); chk('관리자 → 김다몽 글 = 204', r.s === 204, r.s);
+    r = await gate('/김다몽/림버스/주제/img/a.png'); chk('김다몽 글 사진 = 비로그인 열림(네이버가 받아 간다)', r.s === 204, r.s);
     r = await gate('/봄딩/애니모/주제/_qa/report.md', BD); chk('_qa = 작성자도 404', r.s === 404, r.s);
     r = await gate('/봄딩/애니모/주제/_qa/report.md', ADM); chk('_qa = 관리자 204', r.s === 204, r.s);
     r = await gate('/_trend/trend-lite.json', MB); chk('트렌드 = 회원 204(공유)', r.s === 204, r.s);
