@@ -164,6 +164,21 @@ function chk(name, ok, got) {
     chk('봄딩 계정이 영도 요청 취소 = 403 scope', r.s === 403 && r.j.code === 'scope', r);
     r = await call('POST', '/requests/' + ydReq.id + '/cancel', {}, T(YD));
     chk('영도 계정이 자기 요청 취소 = 200', r.s === 200, r);
+    /* ★관리자 전용 작성자(2026-11-30 · 겜더쿠) — 관리자만 발주, 그 밖은 종전 휴면 거절 */
+    r = await call('POST', '/requests', { topic: '겜더쿠 관리자 발주', writer: '겜더쿠' }, T(BOSS));
+    chk('운영자 계정 겜더쿠 발주 = 201 · writer 겜더쿠', r.s === 201 && store.requests.all().some((x) => x.topic === '겜더쿠 관리자 발주' && x.writer === '겜더쿠'), r);
+    r = await call('POST', '/requests', { topic: '겜더쿠 토큰 발주', writer: '겜더쿠' }, ADM);
+    chk('관리자 토큰 겜더쿠 발주 = 201', r.s === 201, r);
+    r = await call('POST', '/requests', { topic: '연봄 관리자 발주', writer: '연봄' }, T(BOSS));
+    chk('관리자라도 연봄(관리자 전용 아님) = 400 휴면', r.s === 400, r);
+    r = await call('POST', '/requests', { topic: '겜더쿠 회원 발주', writer: '겜더쿠' }, T(BOBBY));
+    chk('일반 회원 겜더쿠 발주 = 403', r.s === 403, r);
+    r = await call('POST', '/requests', { topic: '겜더쿠로 바꿔치기', writer: '겜더쿠' }, T(ALICE));
+    chk('봄딩 계정이 겜더쿠로 보내도 봄딩으로 고정', r.s === 201 && store.requests.all().some((x) => x.topic === '겜더쿠로 바꿔치기' && x.writer === '봄딩'), r);
+    for (const tp of ['겜더쿠 관리자 발주', '겜더쿠 토큰 발주', '겜더쿠로 바꿔치기']) {
+      const q = store.requests.all().find((x) => x.topic === tp);
+      if (q) await call('POST', '/requests/' + q.id + '/cancel', {}, ADM);
+    }
     r = await call('POST', '/requests/' + mine.id + '/status', { status: 'processing' }, T(BOSS));
     chk('상태 갱신은 관리자 «토큰» 전용(운영자 계정도 401)', r.s === 401, r);
 

@@ -19,6 +19,9 @@ const WRITERS = ['봄딩', '영도', '김다몽', '겜더쿠', '연봄'];  // �
 // 새 요청만 거부한다(routes.js POST /requests). 재개하려면 이 배열을 [] 로 되돌리고 재배포한다.
 // 정본 = 쓰담v2/canon/config.json → writers.inactive.
 const INACTIVE_WRITERS = ['겜더쿠', '연봄', '하루살이'];  // 하루살이 추가 2026-09-02
+// ★관리자 전용 작성자(2026-11-30 사용자 지시 «겜더쿠를 관리자 전용 선택지로») — 휴면 목록에 남아 일반·작성자 계정엔 닫혀 있지만,
+//   관리자(계정·토큰)가 지정한 요청은 받는다. PC 러너는 이 요청을 sseudam-v2(겜더쿠 수동 발주 = 티스토리 게재까지)로 처리한다.
+const ADMIN_ONLY_WRITERS = ['겜더쿠'];
 
 // ★글의 목적(purpose) — 정본 shared/blog-writing/post-purpose-guide.md 의 라벨과 1:1.
 // PWA/사이트 요청이 필수로 보내는 값. 알 수 없는 값은 '기타'로 정규화한다(거부하지 않음).
@@ -111,4 +114,4 @@ function escapeHtml(s) {
   ));
 }
 
-module.exports = { processRequest, generatePost, publishPost, autoGenerate, WRITERS, INACTIVE_WRITERS, PURPOSES, DEFAULT_PURPOSE };
+module.exports = { processRequest, generatePost, publishPost, autoGenerate, WRITERS, INACTIVE_WRITERS, ADMIN_ONLY_WRITERS, PURPOSES, DEFAULT_PURPOSE };

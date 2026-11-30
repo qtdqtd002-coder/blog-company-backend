@@ -228,7 +228,9 @@ function buildRouter(store) {
     if (scope) writer = scope;
     // ★휴면 작성자(2026-08-14 겜더쿠·연봄 · 2026-09-02 하루살이): 발행을 중단했다. 조용히 다른 작성자로 바꾸지 않고 명시적으로 거절한다
     // (자동 배정으로 넘기면 요청자가 원하지 않은 블로그에 글이 올라간다).
-    if (writer && runner.INACTIVE_WRITERS.includes(writer)) {
+    // ★관리자 전용(2026-11-30): ADMIN_ONLY_WRITERS(겜더쿠)는 관리자(계정·토큰) 요청만 통과 — 그 외엔 종전대로 휴면 거절.
+    const adminOnlyOk = !!(writer && (runner.ADMIN_ONLY_WRITERS || []).includes(writer) && req.who && req.who.role === 'admin');
+    if (writer && runner.INACTIVE_WRITERS.includes(writer) && !adminOnlyOk) {
       files.forEach((f) => deleteAttachmentFile(f.filename));
       return res.status(400).json({ error: `'${writer}' 작성자는 현재 휴면 상태라 새 글 요청을 받지 않습니다.` });
     }
