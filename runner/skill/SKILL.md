@@ -102,6 +102,7 @@ git push origin main        # pre-push 훅이 style-lint 를 한 번 더 돈다
 ```
 - `build-manifest` 가 «검증 통과»를 못 찍으면 push 하지 않는다 → 원인을 고치거나 `API fail`.
 - push 가 거절되면(원격이 앞섬) `git pull --rebase` 후 manifest 를 **다시 만들고** 한 번만 재시도.
+- **회차 시작 때 `git status --short` 를 적어 둔다.** 이미 고쳐진 파일(다른 세션의 작업)이 있으면 손대지 않고 보고에 «작업 트리에 남의 변경 N개 — 파일명» 으로 적는다. manifest 묶음 파일이 이미 고쳐져 있었으면 그 사실도 보고한다(2026-12-19 `_live-titles.json` 이 섞여 들어간 일).
 - 커밋에는 **그 글 파일·그 글의 `img/`·그 게임의 `_kb` 노트와 위 manifest 묶음(manifest·posts·published·_trend/_live-titles)만** 담는다(`git add -A` 금지).
   build-manifest 가 돌리는 check-published 가 published.json·_live-titles.json 을 갱신한다(작성자 실블로그 대조).
 - 작성자 폴더 글은 로그인한 사람에게만 열려서 사이트 주소를 curl 로 열면 401 이 정상이다.
