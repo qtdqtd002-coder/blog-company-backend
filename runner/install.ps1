@@ -3,6 +3,7 @@
 #
 # 하는 일 (몇 번 돌려도 같은 결과)
 #   1. runner\skill\        → ~\.claude\skills\blog-request-runner\         (러너 스킬)
+#      runner\writer\       → ~\.claude\skills\sseudam-writer\              (집필 스킬)
 #   2. runner\templates\    → ~\.claude\skills\bomding-blog-writer\references\templates\  (inject-npaste.py 가 읽는 위젯 틀)
 #   3. BlogPreview 에 pre-push 훅 설치 + core.quotepath=false (한글 경로를 따옴표 없이 — build-manifest 가 필요로 한다)
 #   4. _glossary\_aliases.json 이 없으면 glossary-enroll.py 로 색인·빈 용어집 머리를 만든다
@@ -19,6 +20,11 @@ $dst = Join-Path $skills 'blog-request-runner'
 New-Item -ItemType Directory -Force $dst | Out-Null
 Copy-Item (Join-Path $runner 'skill\*') $dst -Recurse -Force
 Write-Host "✓ 스킬 → $dst"
+
+$wdst = Join-Path $skills 'sseudam-writer'
+New-Item -ItemType Directory -Force $wdst | Out-Null
+Copy-Item (Join-Path $runner 'writer\*') $wdst -Recurse -Force
+Write-Host "✓ 집필 스킬 → $wdst"
 
 $tpl = Join-Path $skills 'bomding-blog-writer\references\templates'
 New-Item -ItemType Directory -Force $tpl | Out-Null
