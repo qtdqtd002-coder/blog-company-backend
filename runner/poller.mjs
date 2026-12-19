@@ -58,7 +58,7 @@ Skill 도구로 \`blog-request-runner\` 스킬을 불러 그 절차(lock → hea
 지켜야 할 것:
 - 관리자 토큰 값은 runner-api.mjs 만 읽는다. 화면·커밋·글에 절대 쓰지 않는다.
 - 티스토리(겜더쿠) 실제 게시는 이 자동 실행에서 하지 않는다. 겜더쿠 요청은 초안까지만 만들고 «사람 확인 후 게시 대기»로 보고한다.
-- \`git add -A\` 금지, \`--no-verify\` 금지. BlogPreview 커밋은 그 글 파일·해당 _kb 노트·manifest 묶음만.
+- \`git add -A\` 금지, \`--no-verify\` 금지. BlogPreview 커밋은 그 글 파일·그 글의 img/·해당 _kb 노트·manifest 묶음만.
 - 회차가 어디서 끝나든 마지막엔 runner-api.mjs unlock.
 - 끝나면 요청당 한 줄로 요약: ✅ 발행 / ⛔ 실패 — 사유 / ⏭ 건너뜀 — 사유.`;
 

@@ -69,7 +69,8 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
    - 주제 폴더는 «핵심 내용 + 시점»(예: `CBT 모집 티저 소개`). 같은 경로가 이미 있으면 이름을 바꾼다.
 2. **틀·붙여넣기본은 도구로**: `_tools/new-post.py` 가 본보기에서 head·CSS·머리·위젯(영도 수작업 위젯 포함)을 그대로 가져온 빈 틀을 만들고,
    본문을 쓴 뒤 `_tools/make-copy.py` 가 `#copy` 를 만든다. CSS·위젯·`#copy` 를 손으로 쓰지 않는다. meta 날짜 = 오늘(도구가 넣는다).
-3. **이미지**: 외부 이미지 URL 을 `<img>` 로 박지 않는다(img-lint 차단). 사진은 `.ss`(📷 사진 N: 설명) + `.shoot`(📸 직접 촬영 — 어디서·무엇이 보이게·못 찍으면 삭제).
+3. **이미지**: `sseudam-writer` 4-7 — 공식·매체 이미지를 글 폴더 `img/` 에 받아 붙이고 `p.src` 로 출처(실린 페이지)를 밝힌다. 외부 주소를 `<img>` 로 바로 걸지 않는다.
+   직접 찍어야 할 자리는 `.ss`(📷 사진 N: 설명) + `.shoot`(📸 직접 촬영 — 어디서·무엇이 보이게·못 찍으면 삭제).
 4. 봄딩·김다몽의 위젯 버튼·서랍·스크립트는 게이트(inject-npaste)가 넣거나 고친다.
 5. `class="imgslot"` 은 쓰지 않는다. `_qa/facts.md` 라는 파일명은 쓰지 않는다(preflight W16 이 잃어버린 도구를 찾는다).
 6. 라이브 통계는 «언제 기준인지» 반드시 적는다(stat-stamp-lint). 공략·쿠폰·티어 글은 «참고한 곳»에 공식·매체 링크 1개 이상(preflight B5).
@@ -92,6 +93,7 @@ PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --p
 cd "C:/Users/PC/Desktop/Claude/BlogPreview"
 git pull --rebase --autostash
 git add -- "$F" "_kb/<게임>/"        # 글 + 이번에 만든·고친 지식 노트
+[ -d "$(dirname "$F")/img" ] && git add -- "$(dirname "$F")/img"   # 받은 이미지(빠지면 라이브에서 깨진다 · img-lint IMG-1)
 git commit -m "<작성자> <게임> <짧은 주제> 글 추가"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File _tools/build-manifest.ps1
 git add manifest.json posts.json published.json _trend/_live-titles.json   # 바뀐 것만 올라간다 — 넷 다 옛 드레인 커밋에도 들어가던 파일
@@ -100,7 +102,7 @@ git push origin main        # pre-push 훅이 style-lint 를 한 번 더 돈다
 ```
 - `build-manifest` 가 «검증 통과»를 못 찍으면 push 하지 않는다 → 원인을 고치거나 `API fail`.
 - push 가 거절되면(원격이 앞섬) `git pull --rebase` 후 manifest 를 **다시 만들고** 한 번만 재시도.
-- 커밋에는 **그 글 파일·그 게임의 `_kb` 노트와 위 manifest 묶음(manifest·posts·published·_trend/_live-titles)만** 담는다(`git add -A` 금지).
+- 커밋에는 **그 글 파일·그 글의 `img/`·그 게임의 `_kb` 노트와 위 manifest 묶음(manifest·posts·published·_trend/_live-titles)만** 담는다(`git add -A` 금지).
   build-manifest 가 돌리는 check-published 가 published.json·_live-titles.json 을 갱신한다(작성자 실블로그 대조).
 - 작성자 폴더 글은 로그인한 사람에게만 열려서 사이트 주소를 curl 로 열면 401 이 정상이다.
 
