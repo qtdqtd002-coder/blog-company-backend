@@ -83,7 +83,7 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 ```bash
 cd "C:/Users/PC/Desktop/Claude/BlogPreview"
 F="<작성자>/<게임>/<주제>/<파일>.html"
-PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --purpose "<purpose>"   # 위젯 주입 + preflight + style-lint + glossary-lint
+PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --purpose "<purpose>" --kind <종류>   # 위젯 주입 + preflight + style-lint + glossary-lint
 PYTHONIOENCODING=utf-8 py -3 _tools/img-lint.py "$F"
 PYTHONIOENCODING=utf-8 py -3 _tools/stat-stamp-lint.py "$F"
 PYTHONIOENCODING=utf-8 py -3 _tools/ai-tell-lint.py --author <작성자> --warn-only "$F"          # 경고만 — 보고 판단
