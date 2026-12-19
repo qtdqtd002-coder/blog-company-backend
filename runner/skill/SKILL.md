@@ -67,13 +67,10 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 1. **경로**: `BP\<작성자>\<게임 폴더>\<주제 폴더>\<작성자>_미리보기_<짧은이름>.html`
    - 게임 폴더는 `REFS` 의 `gameFolders` 에 있는 이름을 그대로 쓴다(새 게임이면 공식 표기). `_kb\<게임>` 도 같은 이름.
    - 주제 폴더는 «핵심 내용 + 시점»(예: `CBT 모집 티저 소개`). 같은 경로가 이미 있으면 이름을 바꾼다.
-2. 본보기 `<head>` 의 `<style>`, `.wrap/.topbar/.post/.cat/h1.title/.meta` 머리, 본문 클래스(`h2.sec`, `hr.line`, `blockquote.q`,
-   `.ss`+`.shoot`, `p.cap`, `.gap`, `table.tbl`, «참고한 곳», `p.tags`)를 그대로 따른다. meta 날짜 = 오늘(`2026. 12. 19.` 꼴).
+2. **틀·붙여넣기본은 도구로**: `_tools/new-post.py` 가 본보기에서 head·CSS·머리·위젯(영도 수작업 위젯 포함)을 그대로 가져온 빈 틀을 만들고,
+   본문을 쓴 뒤 `_tools/make-copy.py` 가 `#copy` 를 만든다. CSS·위젯·`#copy` 를 손으로 쓰지 않는다. meta 날짜 = 오늘(도구가 넣는다).
 3. **이미지**: 외부 이미지 URL 을 `<img>` 로 박지 않는다(img-lint 차단). 사진은 `.ss`(📷 사진 N: 설명) + `.shoot`(📸 직접 촬영 — 어디서·무엇이 보이게·못 찍으면 삭제).
-4. **`#copy` 붙여넣기본**을 `</body>` 바로 앞에 `<div id="copy">…</div>`: `h2.sec→h3`, `hr.line→hr`, 사진 자리 → `<p class="ph">📷 〔사진 자리 N · …〕…</p>`,
-   캡션 → `<p class="phsub">`, 태그 → `<p class="tags-line">`. 내용은 위 본문과 같아야 한다.
-   - **봄딩·김다몽**: 위젯 버튼·서랍·스크립트·위젯 CSS·`naver-npaste.js` 줄을 쓰지 않는다 — 게이트가 넣는다.
-   - **영도**: 본보기 영도 글의 위젯 부분을 그대로 따라 쓴다(`naver-npaste.js` 줄만 게이트가 넣는다).
+4. 봄딩·김다몽의 위젯 버튼·서랍·스크립트는 게이트(inject-npaste)가 넣거나 고친다.
 5. `class="imgslot"` 은 쓰지 않는다. `_qa/facts.md` 라는 파일명은 쓰지 않는다(preflight W16 이 잃어버린 도구를 찾는다).
 6. 라이브 통계는 «언제 기준인지» 반드시 적는다(stat-stamp-lint). 공략·쿠폰·티어 글은 «참고한 곳»에 공식·매체 링크 1개 이상(preflight B5).
 
@@ -83,10 +80,9 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 ```bash
 cd "C:/Users/PC/Desktop/Claude/BlogPreview"
 F="<작성자>/<게임>/<주제>/<파일>.html"
-PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --purpose "<purpose>" --kind <종류>   # 위젯 주입 + preflight + style-lint + glossary-lint
-PYTHONIOENCODING=utf-8 py -3 _tools/img-lint.py "$F"
-PYTHONIOENCODING=utf-8 py -3 _tools/stat-stamp-lint.py "$F"
-PYTHONIOENCODING=utf-8 py -3 _tools/ai-tell-lint.py --author <작성자> --warn-only "$F"          # 경고만 — 보고 판단
+PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --purpose "<purpose>" --kind <종류>
+# 한 번에: 위젯 주입 · preflight(분량 포함) · style-lint · glossary-lint · img-lint · stat-stamp-lint (+ 참고 지표 voice-check·ai-tell)
+# 겜더쿠: 위젯 대신 «복사 구간 안 HTML 주석 0» 검사
 ```
 - `writer-gate` 마지막 줄이 `WRITER-GATE PASS` 여야 한다.
 - 3바퀴 안에 못 넘기면 → 글 파일을 지우고(`rm`) `API fail <id> "검사를 통과하지 못했어요: <걸린 항목 한 줄>"`.
@@ -115,8 +111,8 @@ git push origin main        # pre-push 훅이 style-lint 를 한 번 더 돈다
 ### 2-7. 겜더쿠(티스토리) 요청
 - 집필은 같다(`sseudam-writer` 7단계 · 형식 정본 `BP\_voice\겜더쿠.md` §4·§11). 파일은 `BP\겜더쿠\<게임>\<주제>\겜더쿠_티스토리_<짧은이름>.html` —
   마커 위 메타 주석(제목·카테고리 `게임 정보/<게임>`·태그 8~10개·키워드·대표이미지·근거·골격) + `↓↓↓ 여기부터 복사 ↓↓↓` ~ `↑↑↑ 여기까지 복사 ↑↑↑` 사이 본문 HTML.
-- **복사 구간 안에는 HTML 주석을 한 개도 두지 않는다**(라이브 19편에 «이미지 이유·출처» 주석이 페이지 소스로 새어 나간 사고). 게이트 전에 확인:
-  `py -3 -c "import re,sys;h=open(sys.argv[1],encoding='utf-8').read();b=h.split('여기부터 복사')[1].split('여기까지 복사')[0];b=b.split('-->',1)[1].rsplit('<!--',1)[0];print('주석', b.count('<!--'))" "$F"` → `주석 0`.
+- **복사 구간 안에는 HTML 주석을 한 개도 두지 않는다**(라이브 19편에 «이미지 이유·출처» 주석이 페이지 소스로 새어 나간 사고).
+  (writer-gate.py --writer 겜더쿠 가 검사한다.)
 - 외부 매체 스크린샷을 이미지로 가져오지 않는다. 이미지는 공식 스토어·보도자료 이미지(출처 표기) 또는 사람이 넣을 자리로 둔다.
 - 2-4 게이트 · 2-5 발행(BlogPreview) · 2-6 보고(`API done`)까지가 러너 몫이다.
 - **티스토리 실제 게시는 러너 회차(예약 실행)에서 하지 않는다.** 공개 게시는 사람이 확인한 뒤에만 한다:
