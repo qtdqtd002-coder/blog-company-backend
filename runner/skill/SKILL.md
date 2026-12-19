@@ -81,7 +81,7 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 cd "C:/Users/PC/Desktop/Claude/BlogPreview"
 F="<작성자>/<게임>/<주제>/<파일>.html"
 PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --purpose "<purpose>" --kind <종류>
-# 한 번에: 위젯 주입 · preflight(분량 포함) · style-lint · glossary-lint · img-lint · stat-stamp-lint (+ 참고 지표 voice-check·ai-tell)
+# 한 번에: 위젯 주입 · kb-check(신원·링크·숫자를 _kb 노트와 대조) · preflight(분량 포함) · style-lint · glossary-lint · img-lint · stat-stamp-lint (+ 참고 지표 voice-check·ai-tell)
 # 겜더쿠: 위젯 대신 «복사 구간 안 HTML 주석 0» 검사
 ```
 - `writer-gate` 마지막 줄이 `WRITER-GATE PASS` 여야 한다.
