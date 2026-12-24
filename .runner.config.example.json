@@ -3,5 +3,8 @@
   "baseUrl": "https://34.139.184.70.sslip.io",
   "adminToken": "<VM deploy.sh 가 출력한 ADMIN_TOKEN 을 여기에>",
   "maxPerRun": 2,
-  "defaultWriter": "봄딩"
+  "defaultWriter": "봄딩",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "maxUsdPerPost": 15
 }

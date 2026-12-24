@@ -4,6 +4,9 @@
      POST {base}/requests        body={topic, material, writer, purpose?}  → 201 {id, status, purpose, attachment, attachments}
                                  (또는 multipart/form-data: 동일 필드 + attachment=파일 **최대 5개, 개당 20MB** — 2026-09-05. 같은 필드명을 반복)
                                  purpose=글의 목적(post-purpose-guide.md 라벨). 알 수 없으면 '기타', 빈 값은 null(사이트는 09-05부터 안 보냄).
+                                 + photo=직접 찍은 사진(jpg·png·webp **최대 10장, 장당 10MB** — 2026-12-23) · photoNotes=JSON 문자열 배열(사진 순서대로의 경험)
+                                   → photos=[{name,storedAs,type,size,note}] 로 저장. 종결 때 첨부와 함께 파일만 지운다(note 는 남는다).
+     GET  {base}/requests/:id/photos/:n        (관리자) → n번째(0부터) 사진 다운로드(작성 러너용)
      GET  {base}/requests        → 200 [{id, topic, material, writer, purpose, status, createdAt, attachment?, attachments?, ...}]
                                  attachments=[{name,storedAs,type,size}] · attachment=첫 파일(옛 클라이언트 호환)
      POST {base}/requests/:id/cancel  body={by?} → 200 {ok, request} (요청자 취소 — 'received'만, 토큰 불필요)
@@ -58,8 +61,11 @@ function attachmentsOf(rec) {
   if (Array.isArray(rec.attachments) && rec.attachments.length) return rec.attachments.filter(Boolean);
   return rec.attachment ? [rec.attachment] : [];
 }
+// 직접 찍은 사진(2026-12-23) — 첨부 문서와 목록은 따로 두고(번호가 섞이지 않게), 파일 정리는 함께 한다.
+function photosOf(rec) { return rec && Array.isArray(rec.photos) ? rec.photos.filter(Boolean) : []; }
+function filesOf(rec) { return attachmentsOf(rec).concat(photosOf(rec)); }
 function deleteAllAttachments(rec) {
-  attachmentsOf(rec).forEach((a) => { if (a && a.storedAs) deleteAttachmentFile(a.storedAs); });
+  filesOf(rec).forEach((a) => { if (a && a.storedAs) deleteAttachmentFile(a.storedAs); });
 }
 
 // ---- 첨부(외주 1회용 참고문서) 업로드 설정 ----
@@ -71,29 +77,48 @@ const uploadStorage = multer.diskStorage({
 });
 function attachFilter(req, file, cb) {
   const e = extOf(file.originalname);
-  if (!config.attachment.allowedExt.includes(e)) {
-    const err = new Error('허용되지 않은 첨부 형식: .' + (e || '?') + ' (허용: ' + config.attachment.allowedExt.join(', ') + ')');
+  const photo = file.fieldname === 'photo';
+  const allowed = photo ? config.photo.allowedExt : config.attachment.allowedExt;
+  if (!allowed.includes(e)) {
+    const err = new Error('허용되지 않은 ' + (photo ? '사진' : '첨부') + ' 형식: .' + (e || '?') + ' (허용: ' + allowed.join(', ') + ')');
     err.code = 'ATTACH_TYPE';
     return cb(err);
   }
   cb(null, true);
 }
 const uploader = multer({ storage: uploadStorage, fileFilter: attachFilter,
-  limits: { fileSize: config.attachment.maxBytes, files: config.attachment.maxFiles } });
-// multipart 가 아니면 통과, multipart 면 'attachment' 필드의 파일들(최대 maxFiles)을 파싱. 에러는 400 으로 정규화.
+  limits: { fileSize: Math.max(config.attachment.maxBytes, config.photo.maxBytes), files: config.attachment.maxFiles + config.photo.maxFiles } });
+// 확장자만 믿지 않는다 — 사진은 글 폴더에 실려 공개 주소로 나가므로 앞머리 바이트로 진짜 이미지인지 본다.
+function isImageFile(storedAs) {
+  let fd;
+  try {
+    fd = fs.openSync(path.join(config.uploadDir, path.basename(storedAs)), 'r');
+    const b = Buffer.alloc(12); fs.readSync(fd, b, 0, 12, 0);
+    return (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff)
+      || b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      || (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
+  } catch (_) { return false; } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+// multipart 가 아니면 통과, multipart 면 'attachment'(문서)·'photo'(직접 찍은 사진) 필드를 파싱해 req.files·req.photos 배열로 나눈다. 에러는 400 으로 정규화.
 // ★오류가 나도 이미 디스크에 쓰인 파일이 남을 수 있으므로 req.files 를 전부 치운다.
 function attachmentUpload(req, res, next) {
-  uploader.array('attachment', config.attachment.maxFiles)(req, res, (err) => {
+  uploader.fields([{ name: 'attachment', maxCount: config.attachment.maxFiles }, { name: 'photo', maxCount: config.photo.maxFiles }])(req, res, (err) => {
+    const by = req.files && !Array.isArray(req.files) ? req.files : {};
+    const all = [].concat(by.attachment || [], by.photo || []);
+    req.files = by.attachment || []; req.photos = by.photo || [];
+    const pmb = Math.round(config.photo.maxBytes / 1024 / 1024);
+    const reject = (msg) => { all.forEach((f) => deleteAttachmentFile(f.filename)); return res.status(400).json({ error: msg }); };
+    if (!err && req.photos.some((f) => f.size > config.photo.maxBytes)) return reject('사진이 너무 큽니다(장당 최대 ' + pmb + 'MB).');
+    if (!err && req.photos.some((f) => !isImageFile(f.filename))) return reject('사진으로 읽을 수 없는 파일이 있습니다(jpg·png·webp).');
     if (err) {
-      (req.files || []).forEach((f) => deleteAttachmentFile(f.filename));
       const mb = Math.round(config.attachment.maxBytes / 1024 / 1024);
       const msg = err.code === 'LIMIT_FILE_SIZE'
         ? '첨부가 너무 큽니다(파일당 최대 ' + mb + 'MB).'
         : (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE')
-          ? '첨부는 최대 ' + config.attachment.maxFiles + '개까지입니다.'
+          ? (err.field === 'photo' ? '사진은 최대 ' + config.photo.maxFiles + '장까지입니다.' : '첨부는 최대 ' + config.attachment.maxFiles + '개까지입니다.')
         : err.code === 'ATTACH_TYPE' ? err.message
         : '첨부 처리 오류: ' + err.message;
-      return res.status(400).json({ error: msg });
+      return reject(msg);
     }
     next();
   });
@@ -210,7 +235,11 @@ function buildRouter(store) {
     const material = (body.material || '').toString().trim();
     let writer = (body.writer || '').toString().trim();
     let purpose = (body.purpose || '').toString().trim();
-    const files = Array.isArray(req.files) ? req.files : (req.file ? [req.file] : []);
+    const docs = Array.isArray(req.files) ? req.files : [];
+    const photos = Array.isArray(req.photos) ? req.photos : [];
+    const files = docs.concat(photos);   // 거절할 때 한꺼번에 치울 업로드 파일
+    let notes = [];
+    try { const j = JSON.parse(body.photoNotes || '[]'); if (Array.isArray(j)) notes = j; } catch (_) {}
     if (!topic) {
       files.forEach((f) => deleteAttachmentFile(f.filename)); // 검증 실패 시 업로드 파일 정리
       return res.status(400).json({ error: 'topic(주제)은 필수입니다.' });
@@ -251,12 +280,19 @@ function buildRouter(store) {
     if (req.who && req.who.via === 'user') { rec.uid = req.who.id; rec.byNick = req.who.nick; }
     // 첨부(외주 1회용 참고문서) — 메타만 기록, 파일은 uploads/ 에. 작성 러너가 받아 '이 글에만' 반영.
     // ★2026-09-05: 최대 5개. attachments[] 가 정본, attachment 는 첫 파일(옛 클라이언트·러너 호환).
-    if (files.length) {
-      rec.attachments = files.map((f) => {
+    if (docs.length) {
+      rec.attachments = docs.map((f) => {
         const name = fixName(f.originalname).slice(0, 200);
         return { name, storedAs: f.filename, type: extOf(name), size: f.size };
       });
       rec.attachment = rec.attachments[0];
+    }
+    if (photos.length) {
+      rec.photos = photos.map((f, i) => {
+        const name = fixName(f.originalname).slice(0, 200);
+        return { name, storedAs: f.filename, type: extOf(name), size: f.size,
+          note: typeof notes[i] === 'string' ? notes[i].trim().slice(0, config.photo.noteMax) : '' };
+      });
     }
     await store.requests.insert(rec);
 
@@ -265,7 +301,7 @@ function buildRouter(store) {
     // 가져가 game-blog-publish 파이프라인으로 처리한 뒤, POST /requests/:id/status 로 상태를 갱신한다.
     res.status(201).json({ id: rec.id, status: rec.status, purpose: rec.purpose,
       attachment: rec.attachment ? rec.attachment.name : null,
-      attachments: (rec.attachments || []).map((a) => a.name) });
+      attachments: (rec.attachments || []).map((a) => a.name), photos: photosOf(rec).length });
   });
 
   // ====================================================================
@@ -633,8 +669,7 @@ function buildRouter(store) {
   });
 
   // ---- 첨부 다운로드 (관리자: 작성 러너가 1회용 문서를 받아간다) ----
-  function sendAttachment(res, rec, n) {
-    const list = attachmentsOf(rec);
+  function sendAttachment(res, rec, n, list = attachmentsOf(rec)) {
     if (!rec || !list.length) return res.status(404).json({ error: '해당 요청에 첨부 없음' });
     const a = list[n];
     if (!a) return res.status(404).json({ error: '첨부 번호 범위 밖(0~' + (list.length - 1) + ')' });
@@ -649,6 +684,13 @@ function buildRouter(store) {
     const n = parseInt(req.params.n, 10);
     if (!Number.isInteger(n) || n < 0) return res.status(400).json({ error: '첨부 번호는 0 이상 정수' });
     sendAttachment(res, store.requests.find((x) => x.id === req.params.id), n);
+  });
+
+  r.get('/requests/:id/photos/:n', requireAdmin, (req, res) => {             // 직접 찍은 사진 n번째(0부터)
+    const n = parseInt(req.params.n, 10);
+    if (!Number.isInteger(n) || n < 0) return res.status(400).json({ error: '사진 번호는 0 이상 정수' });
+    const rec = store.requests.find((x) => x.id === req.params.id);
+    sendAttachment(res, rec, n, photosOf(rec));
   });
 
   // ---- 요청 상태 갱신 (관리자: 작성 러너가 호출) ----
@@ -688,7 +730,7 @@ function buildRouter(store) {
     // 1회용 첨부 정리: 종료 상태가 되면 업로드 파일을 전부 삭제(문서는 해당 글에만 쓰이고 폐기).
     if (['published', 'failed', 'skipped'].includes(status)) {
       const cur = store.requests.find((x) => x.id === id);
-      if (cur && attachmentsOf(cur).length && !cur.attachmentDeletedAt) {
+      if (cur && filesOf(cur).length && !cur.attachmentDeletedAt) {
         deleteAllAttachments(cur);
         patch.attachmentDeletedAt = Date.now();
       }
@@ -771,7 +813,7 @@ function buildRouter(store) {
     const by = (req.body && req.body.by ? String(req.body.by).slice(0, 64) : null);
     const patch = { status: 'skipped', statusAt: Date.now(), error: '요청자 취소' + (by ? ' (' + by + ')' : '') };
     // 1회용 첨부 정리(전부)
-    if (attachmentsOf(cur).length && !cur.attachmentDeletedAt) {
+    if (filesOf(cur).length && !cur.attachmentDeletedAt) {
       deleteAllAttachments(cur);
       patch.attachmentDeletedAt = Date.now();
     }

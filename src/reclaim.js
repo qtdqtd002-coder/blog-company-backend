@@ -31,6 +31,9 @@ function attachmentsOf(rec) {
   return rec.attachment ? [rec.attachment] : [];
 }
 
+// 직접 찍은 사진(photos[] · 2026-12-23)도 같이 정리한다(routes.js filesOf 와 같은 규칙).
+function filesOf(rec) { return attachmentsOf(rec).concat(rec && Array.isArray(rec.photos) ? rec.photos.filter(Boolean) : []); }
+
 /* stale processing 요청들을 한 번 훑어 복구한다.
    반환: { requeued: [id...], failed: [{id, attempts}...], checked, now } */
 async function reclaimStale(store, now) {
@@ -57,8 +60,8 @@ async function reclaimStale(store, now) {
         stage: null, stageNote: null, stageAt: null,   // 종결 — 진행 단계는 뜻을 잃는다(routes.js 상태 갱신과 같은 계약)
         error: `작성 에이전트 미완료로 회수 — 'processing' 상태가 ${Math.round((t - since) / 60000)}분 이상 지속(시도 ${attempts}회 초과).`,
       };
-      if (attachmentsOf(r).length && !r.attachmentDeletedAt) {
-        attachmentsOf(r).forEach((a) => deleteAttachmentFile(a.storedAs));
+      if (filesOf(r).length && !r.attachmentDeletedAt) {
+        filesOf(r).forEach((a) => deleteAttachmentFile(a.storedAs));
         patch.attachmentDeletedAt = t;
       }
       await store.requests.update(r.id, patch);

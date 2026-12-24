@@ -50,6 +50,14 @@ const config = {
     allowedExt: ['docx', 'xlsx', 'pdf', 'txt', 'hwpx'],
   },
 
+  // 직접 찍은 사진 + 그 사진의 경험(2026-12-23) — 글 본문에 그대로 실린다. 사이트가 보내기 전에 줄이고 위치정보(EXIF)를 뺀다.
+  photo: {
+    maxBytes: parseInt(process.env.PHOTO_MAX_BYTES || String(10 * 1024 * 1024), 10), // 장당 10MB
+    maxFiles: parseInt(process.env.PHOTO_MAX_FILES || '10', 10),                      // 요청당 최대 10장
+    allowedExt: ['jpg', 'jpeg', 'png', 'webp'],
+    noteMax: 1000,                                                                    // 사진 1장의 경험 글자 수
+  },
+
   vapid: {
     publicKey: process.env.VAPID_PUBLIC_KEY || '',
     privateKey: process.env.VAPID_PRIVATE_KEY || '',

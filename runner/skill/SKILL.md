@@ -20,6 +20,7 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 | ROOT | `C:\Users\PC\Desktop\Claude` |
 | BP (발행 저장소) | `ROOT\BlogPreview` (= GitHub `bomding-blog-preview`, VM 사이트가 1분마다 당겨 감) |
 | API | `node ROOT\blog-company-backend\runner\runner-api.mjs <명령>` |
+| RUN | `node ROOT\blog-company-backend\runner\run.mjs <begin\|prep\|publish\|end>` — 늘 같은 순서로 치는 명령을 한 번에 |
 | REFS | `node ROOT\blog-company-backend\runner\refs.mjs <작성자> [게임]` |
 
 - 셸은 **Bash(Git Bash)** 를 쓴다. 한글·공백 경로는 반드시 따옴표로 감싼다.
@@ -28,18 +29,14 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
 
 ## 1. 회차 시작
 
-1. `API lock` — exit 3 이면 다른 회차가 도는 중이다. **아무것도 하지 말고 끝낸다.**
-2. `API health` — 실패하면 `API unlock` 하고 «서버가 응답하지 않음»만 보고하고 끝낸다.
-3. `API reclaim` — 중단된 회차가 남긴 processing 을 되돌린다.
-4. `API queue` — `items` 가 비었으면 `API unlock` 하고 «대기 0건»으로 끝낸다.
-5. `cd BP && git pull --rebase --autostash` — 다른 곳에서 올라온 글과 엇갈리지 않게 먼저 받는다.
-6. 오래된 것부터 **최대 `maxPerRun` 건**만 처리한다(기본 2). 나머지는 다음 회차.
-
-**회차가 어디서 끝나든 마지막엔 반드시 `API unlock`.**
+- **자동 실행(폴러)** 은 잠금·health·reclaim·pull·큐를 이미 끝내고 요청 1건을 넘겨준다 → 바로 «2»로. `begin`·`end`·`lock`·`unlock` 을 부르지 않는다.
+- **사람이 «쓰담 러너 돌려» 라고 했을 때만** 직접: `RUN begin` → 나온 `items` 를 오래된 것부터 하나씩 «2»로 → 어디서 끝나든 마지막에 `RUN end`.
+  종료코드 3(다른 회차가 도는 중)·«대기 0건»·«서버가 응답하지 않음»이면 그 말만 보고하고 끝낸다(잠금은 `begin` 이 푼다).
+- `othersChanges` 에 나온 파일은 다른 세션의 작업이다 — 손대지 않고, 보고에 «작업 트리에 남의 변경 N개»로 적는다.
 
 ## 2. 요청 하나 처리 — 순서를 바꾸지 않는다
 
-요청 필드: `topic`(주제·필수) · `material`(소재·메모) · `writer` · `purpose`(글의 목적) · `attachments`.
+요청 필드: `topic`(주제·필수) · `material`(소재·메모) · `writer` · `purpose`(글의 목적) · `attachments` · `photos`(작성자가 **직접 찍은 사진 + 그 사진의 경험**).
 
 ### 2-0. 받을지 판단
 - `writer` 가 없으면 `defaultWriter`(봄딩).
@@ -47,14 +44,31 @@ description: 쓰담(블로그 컴퍼니) 작성 러너. 쓰담 VM 큐에 쌓인 
   `API skip <id> "'<작성자>' 작성자는 더 이상 쓰지 않아요. 작성자를 바꿔 다시 요청해 주세요."` 후 다음 요청.
   (겜더쿠는 서버가 관리자 요청만 받아 준다 — 큐에 왔으면 받는다.)
 - 주제가 성인·도박·불법·특정인 비방 등 블로그에 올릴 수 없는 것이면 `API skip` 으로 사유를 적는다.
-- 그 밖에는 `API claim <id>`. 첨부가 있으면 `API attach <id> "<글 폴더>\_qa\attach"` 로 받아 읽는다(그 글에만 쓴다).
+- 그 밖에는 게임 폴더 이름·주제 폴더 이름·종류를 정하고(집필 스킬 1단계-1, 아래 «형식 규칙» 1) 한 번에 준비한다:
+  `RUN prep <id> --game "<게임 폴더>" --topic "<주제 폴더>" --kind <종류> [--word "<게임 다른 표기,영문명>"]`
+  claim · `plan` 보고 · 글 폴더(`_qa/src`·`img`) · 첨부(`_qa/attach`)와 직접 찍은 사진 받기 · `_kb` 게임 카드와 노트 목록 · 같은 게임으로 이미 쓴 글(원장 갱신 포함) · 분량이 한 화면으로 나온다.
+  **여기 나온 것을 다시 찾지 않는다** — 원장(`live-ledger`)·`_kb` 폴더·`length-bands.json` 을 따로 열지 말고, 주제가 겹치는 노트·글만 골라 읽는다. 첨부는 그 글에만 쓴다.
+
+- **`photos` 가 있으면** `prep` 이 `img/own_01.jpg …` 와 `_qa/experience.json` 을 만들고 경험을 보여 준다. 그 경험이 이 글의 중심 재료다(집필 스킬 1-9 · 4-8).
+  받기에 실패하면 `prep` 이 요청을 되돌리고(requeue) 멈춘다 — 사진 없이 쓰지 말고 그대로 보고한다.
+
+#### 자료 수집 도구 — 페이지 해석 코드를 새로 짜기 전에 먼저 쓴다 (`BP` 에서)
+| 무엇 | 명령 |
+|---|---|
+| 스팀 게임(가격·할인 종료·평가·언어·사양·소개·소식·이미지) | `py -3 _tools/steam.py <앱ID> [<앱ID> …] --out "<글 폴더>/_qa/src" --img "<글 폴더>/_qa/steam_img"` · 앱 ID 는 `--search "<이름>"` |
+| 롤토체스 덱 한 개(레벨별 보드·아이템·증강·특성·해금·가이드 본문·아이콘) | `node _tools/lolchess.cjs guide "<덱 이름 일부>" --out "<글 폴더>/_qa/src" --img "<글 폴더>/_qa/tft_img"` |
+| 롤토체스 메타·패치·명칭 | `node _tools/lolchess.cjs decks \| patch \| find "<이름>" \| guide-decks` |
+| 그 밖의 페이지 원문 | `py -3 _tools/snap.py <URL> --out "<글 폴더>/_qa/src" --name 01_official` |
+- 화면에는 요약이 나오고 원문은 파일에 있다. **글에 쓸 문장·조건은 파일에서 그 줄을 찾아 읽고** 쓴다(요약만 보고 쓰지 않는다).
+- 스팀 이미지는 연락판 `<앱ID>_contact.jpg` 한 장만 Read 로 보고, 쓸 것만 `img/` 로 복사한다. 크기는 `steam_<앱ID>.md` 끝에 있다.
+- «확인 못 함»으로 나온 항목은 비어 있는 것이다 — 채워 쓰지 않는다. 스팀 «한국어 평가»와 «최근 30일(모든 언어)»은 다른 값이다.
 
 ### 2-1 ~ 2-3. 집필 — `sseudam-writer` 스킬을 그대로 따른다
 글은 **집필 스킬(`~/.claude/skills/sseudam-writer/SKILL.md`)** 의 1~5단계로 쓴다. 러너는 단계마다 서버에 알린다:
 
 | 집필 스킬 단계 | 러너 보고 |
 |---|---|
-| 1 방향 판단 · 2 조사 · 3 검증·지식 저장 | `API stage <id> plan` |
+| 1 방향 판단 · 2 조사 · 3 검증·지식 저장 | `prep` 이 알린다 |
 | 4 집필 | `API stage <id> draft` |
 | 5-1~5-3 수치 검사·독립 검수·고치기 | `API stage <id> qa` (2바퀴째는 `API stage <id> fix "R2"`) |
 
@@ -88,27 +102,16 @@ PYTHONIOENCODING=utf-8 py -3 _tools/writer-gate.py "$F" --writer <작성자> --p
 - `writer-gate` 마지막 줄이 `WRITER-GATE PASS` 여야 한다.
 - 3바퀴 안에 못 넘기면 → 글 파일을 지우고(`rm`) `API fail <id> "검사를 통과하지 못했어요: <걸린 항목 한 줄>"`.
 
-### 2-5. publish — 발행 (`API stage <id> publish`)
+### 2-5. publish — 발행 (명령 하나)
 ```bash
-cd "C:/Users/PC/Desktop/Claude/BlogPreview"
-git pull --rebase --autostash
-git add -- "$F" "_kb/<게임>/"        # 글 + 이번에 만든·고친 지식 노트
-[ -d "$(dirname "$F")/img" ] && git add -- "$(dirname "$F")/img"   # 받은 이미지(빠지면 라이브에서 깨진다 · img-lint IMG-1)
-git commit -m "<작성자> <게임> <짧은 주제> 글 추가"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File _tools/build-manifest.ps1
-git add manifest.json posts.json published.json _trend/_live-titles.json   # 바뀐 것만 올라간다 — 넷 다 옛 드레인 커밋에도 들어가던 파일
-git commit -m "manifest 재생성 (러너, 1건)"
-git push origin main        # pre-push 훅이 style-lint 를 한 번 더 돈다
+RUN publish <id> --file "$F" --title "<h1 제목>" --kind <종류> --purpose "<purpose>"
 ```
-- `build-manifest` 가 «검증 통과»를 못 찍으면 push 하지 않는다 → 원인을 고치거나 `API fail`.
-- push 가 거절되면(원격이 앞섬) `git pull --rebase` 후 manifest 를 **다시 만들고** 한 번만 재시도.
-- **회차 시작 때 `git status --short` 를 적어 둔다.** 이미 고쳐진 파일(다른 세션의 작업)이 있으면 손대지 않고 보고에 «작업 트리에 남의 변경 N개 — 파일명» 으로 적는다. manifest 묶음 파일이 이미 고쳐져 있었으면 그 사실도 보고한다(2026-12-19 `_live-titles.json` 이 섞여 들어간 일).
-- 커밋에는 **그 글 파일·그 글의 `img/`·그 게임의 `_kb` 노트와 위 manifest 묶음(manifest·posts·published·_trend/_live-titles)만** 담는다(`git add -A` 금지).
-  build-manifest 가 돌리는 check-published 가 published.json·_live-titles.json 을 갱신한다(작성자 실블로그 대조).
-- 작성자 폴더 글은 로그인한 사람에게만 열려서 사이트 주소를 curl 로 열면 401 이 정상이다.
+게이트 재확인 → `publish` 보고 → pull → **그 글 파일·그 글의 `img/`·그 게임의 `_kb` 노트만** 커밋 → manifest 재생성·검증·커밋 → push(원격이 앞서면 한 번 재시도) → `done` 보고(요청자에게 푸시).
+- 손으로 커밋·manifest·push·`done` 을 나눠 치지 않는다. 마지막 줄이 `✅ 완료 보고` 면 끝이다 — 사이트를 다시 열어 확인하지 않는다(로그인해야 열려 401 이 정상).
+- `⛔` 로 멈추면 그 줄의 원인을 고치고 **같은 명령을 다시** 친다(이미 된 단계는 건너뛴다). 두 번 고쳐도 안 되면 `API fail <id> "<사유>"`.
 
 ### 2-6. 보고
-- `API done <id> --title "<h1 제목>" --rel "<F>"` → 서버가 요청자에게 «발행됐어요» 푸시를 보낸다.
+- `done` 은 `RUN publish` 가 보낸다(서버가 요청자에게 «발행됐어요» 푸시).
 - 회차 끝 요약(한 요청당 한 줄): `✅ 발행 <작성자> «제목» · 점수 <1차>→<2차(있으면)>→<고친 뒤 예상>` / `⛔ 실패 «주제» — 사유` / `⏭ 건너뜀 «주제» — 사유`.
 - 집필이 brief 에 «광고 여부 확인 필요»(같은 게임 직전 글이 광고였는데 요청엔 표시 없음)를 남겼으면 그 줄 끝에 «· ⚠ 광고 고지 여부 확인 필요»를 붙인다(고지를 임의로 넣거나 빼지 않는다).
 

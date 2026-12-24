@@ -11,9 +11,11 @@
 //   node runner-api.mjs health
 //   node runner-api.mjs reclaim                       회차 시작 때 고아 processing 회수
 //   node runner-api.mjs queue                         received 요청(오래된 것부터) · 첨부 메타 포함
-//   node runner-api.mjs claim <id>                    → processing (attempts +1)
+//   node runner-api.mjs status <id>                   요청 하나의 지금 상태
+//   node runner-api.mjs claim <id>                  → processing (attempts +1)
 //   node runner-api.mjs stage <id> <plan|draft|qa|fix|gate|publish> [메모]
 //   node runner-api.mjs attach <id> <폴더>            첨부 전부 내려받기(1회용 — 종결 시 서버가 지운다)
+//   node runner-api.mjs photos <id> <글 폴더>         직접 찍은 사진 → <글 폴더>/img/own_01.jpg … + 경험 → <글 폴더>/_qa/experience.json
 //   node runner-api.mjs done <id> --title "<제목>" --rel "<BlogPreview 기준 경로>"
 //   node runner-api.mjs fail <id> "<요청자에게 보일 사유>"
 //   node runner-api.mjs skip <id> "<사유>"
@@ -67,6 +69,7 @@ function slim(r) {
     createdAt: new Date(r.createdAt).toISOString(),
     attachments: att.map((a) => ({ name: a.name, type: a.type, size: a.size })),
     attachmentsGone: !!r.attachmentDeletedAt,
+    photos: (r.photos || []).map((p, i) => ({ n: i + 1, name: p.name, size: p.size, note: p.note || '' })),   // 작성자가 직접 찍은 사진 + 그 사진의 경험
   };
 }
 
@@ -100,6 +103,10 @@ switch (cmd) {
     const items = list.sort((a, b) => a.createdAt - b.createdAt).map(slim);
     out({ ok: true, count: items.length, maxPerRun: c.maxPerRun, defaultWriter: c.defaultWriter, items });
   }
+  case 'status': {   // 요청 하나의 지금 상태 — 폴러가 회차 뒤에 정말 닫혔는지 확인한다
+    const r = (await api(c, 'GET', '/requests')).find((x) => x.id === args[0]); if (!r) die('요청 없음: ' + args[0], 1);
+    out({ ok: true, id: r.id, status: r.status, title: r.title || null, error: r.error || null });
+  }
   case 'claim': {
     const id = args[0]; if (!id) die('claim <id>');
     const r = await api(c, 'POST', `/requests/${encodeURIComponent(id)}/status`, { status: 'processing' });
@@ -126,6 +133,26 @@ switch (cmd) {
       saved.push({ name: att[n].name, path: fp, bytes: fs.statSync(fp).size });
     }
     out({ ok: true, count: saved.length, saved });
+  }
+  case 'photos': {
+    const [id, dir] = args; if (!id || !dir) die('photos <id> <글 폴더>');
+    const list = await api(c, 'GET', '/requests');
+    const r = list.find((x) => x.id === id); if (!r) die('요청 없음: ' + id, 1);
+    const ph = r.photos || [];
+    if (!ph.length) out({ ok: true, count: 0, note: '직접 찍은 사진 없음 — 경험을 지어내지 않는다' });
+    fs.mkdirSync(path.join(dir, 'img'), { recursive: true }); fs.mkdirSync(path.join(dir, '_qa'), { recursive: true });
+    const photos = [];
+    for (let n = 0; n < ph.length; n++) {
+      let res; try { res = await fetch(`${c.baseUrl}/requests/${encodeURIComponent(id)}/photos/${n}`, { headers: { 'X-Admin-Token': c.adminToken }, signal: AbortSignal.timeout(60000) }); } catch (e) { die(`사진 ${n + 1} 받기 실패: ${e.message}`, 1); }
+      if (!res.ok) die(`사진 ${n + 1} 받기 실패: HTTP ${res.status}`, 1);   // 조용히 빠뜨리면 작성자 경험이 글에서 사라진다
+      const ext = ['jpg', 'jpeg', 'png', 'webp'].includes(ph[n].type) ? ph[n].type : 'jpg';
+      const file = `img/own_${String(n + 1).padStart(2, '0')}.${ext}`;
+      fs.writeFileSync(path.join(dir, file), Buffer.from(await res.arrayBuffer()));
+      photos.push({ file, name: ph[n].name, note: ph[n].note || '' });
+    }
+    const exp = path.join(dir, '_qa', 'experience.json');
+    fs.writeFileSync(exp, JSON.stringify({ requestId: id, writer: r.writer, photos }, null, 2) + '\n');
+    out({ ok: true, count: photos.length, experience: exp, photos });
   }
   case 'done': {
     const id = args[0]; const title = flag(args, '--title'); const rel = flag(args, '--rel');
