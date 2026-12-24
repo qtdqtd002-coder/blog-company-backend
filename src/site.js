@@ -80,7 +80,7 @@ function decodePath(raw) {
 }
 
 /* 판정 — { ok:true } 또는 { status, why } */
-function decide(p, who) {
+function decide(p, who, workOwner) {
   if (p === null) return { status: 400, why: 'bad-path' };
   const segs = p.split('/').filter(Boolean);
   if (segs.some((s) => s === '..' || s.startsWith('.'))) return { status: 404, why: 'hidden' };
@@ -90,6 +90,7 @@ function decide(p, who) {
   const admin = who.role === 'admin';
   if (admin) return { ok: true, why: 'admin' };
   if (SCOPED.includes(p)) return { status: 404, why: 'scoped-via-site-data' };   // Caddy 가 /site-data 로 돌린다 — 여기 오면 설정 사고
+  if (p.startsWith('/_work/')) return workOwner && who.role === 'writer' && who.writer === workOwner ? { ok: true, why: 'work-owner' } : { status: 404, why: 'work-owner-only' };   // 업무 관리 화면(2026-12-24)
   if (MEMBER_FILES.has(p) || MEMBER_PREFIX.some((x) => p.startsWith(x))) return { ok: true, why: 'member' };
   if (AUTHORS.includes(segs[0])) {
     if (segs.includes('_qa')) return { status: 404, why: 'qa-admin' };
@@ -99,7 +100,7 @@ function decide(p, who) {
   return { status: 404, why: 'admin-only' };
 }
 
-function create({ whoOf, root }) {
+function create({ whoOf, root, workOwner }) {
   const r = express.Router();
   const ROOT = path.resolve(root);
   const cache = new Map();   // 경로 → { mtimeMs, json }
@@ -119,7 +120,7 @@ function create({ whoOf, root }) {
   /* Caddy forward_auth — 원래 요청의 머리(쿠키 포함)가 그대로 온다 */
   r.get('/auth/gate', (req, res) => {
     const p = decodePath(req.get('X-Forwarded-Uri'));
-    const d = decide(p, whoOf(req));
+    const d = decide(p, whoOf(req), workOwner ? workOwner() : '');
     res.set('Cache-Control', 'no-store');
     if (d.ok) return res.status(204).end();
     if (d.status === 401) {

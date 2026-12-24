@@ -17,7 +17,8 @@
     "test:cal": "node scripts/test-cal.js",
     "test:auth": "node scripts/test-auth.js",
     "test:site": "node scripts/test-site.js",
-    "test:photos": "node scripts/test-photos.js"
+    "test:photos": "node scripts/test-photos.js",
+    "test:work": "node scripts/test-work.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

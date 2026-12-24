@@ -39,6 +39,7 @@ const reclaim = require('./reclaim');
 const cal = require('./cal');
 const members = require('./members');
 const site = require('./site');
+const work = require('./work');
 
 function genId(prefix) {
   // 시간순 정렬 가능한 짧은 ID (crypto 난수 6바이트)
@@ -129,6 +130,9 @@ function deleteAttachmentFile(storedAs) {
   try { fs.unlinkSync(path.join(config.uploadDir, path.basename(String(storedAs)))); } catch (_) {}
 }
 
+/* 스케줄러와 라우터가 같은 업무 관리 인스턴스를 쓴다(겹쳐 돌지 않게) */
+function workOf(store) { return store._work || (store._work = work.create(store)); }
+
 function buildRouter(store) {
   const r = express.Router();
 
@@ -155,7 +159,7 @@ function buildRouter(store) {
   r.use(mem.gate);
   mem.attach(r, { requireAdmin, writers: ACCOUNT_WRITERS });
   // 사이트 정적 파일 문지기(2026-11-24 · 3단계) — Caddy forward_auth(/auth/gate) + 계정 범위 데이터(/site-data/*). 정본 = src/site.js 머리 주석
-  r.use(site.create({ whoOf: mem.whoOf, root: config.siteRoot }));
+  r.use(site.create({ whoOf: mem.whoOf, root: config.siteRoot, workOwner: () => workOf(store).owner() }));
 
   /* 요청자의 데이터 범위: null = 전부(관리자 · 관찰 모드의 비로그인 = 옛 동작 유지) · '작성자 이름' = 그 작성자만 · '' = 없음(일반 회원) */
   function scopeOf(req) {
@@ -908,7 +912,10 @@ function buildRouter(store) {
   // ---- 외주 일감 캘린더(2026-09-28) — 금액 정보라 이 경로만 암호로 잠근다. 규칙·계약 = src/cal.js ----
   cal.attach(r, store, { requireAdmin });
 
+  // ---- 업무 관리(2026-12-24) — 설정한 작성자 본인과 관리자만. 규칙·계약 = src/work.js ----
+  workOf(store).attach(r);
+
   return r;
 }
 
-module.exports = { buildRouter };
+module.exports = { buildRouter, workOf };

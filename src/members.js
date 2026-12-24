@@ -92,6 +92,8 @@ const POLICY = [
   ['POST', /^\/auth\/password$/, 'member', true],
   ['*', /^\/auth\/admin(\/|$)/, 'admin', true],
   ['GET', /^\/cal\/auth$/, 'open'],
+  ['*', /^\/work\/(config|drafts)$/, 'admin', true],     // 업무 관리 설정·초안 등록(2026-12-24)
+  ['*', /^\/work(\/|$)/, 'writer', true],                // 업무 관리 — «설정한 작성자 본인만»은 work.js 가 본다
   ['*', /^\/cal\/me(\/|$)/, 'member', true],
   ['GET', /^\/cal\/(list|c\/[^/]+)$/, 'admin', true],
   ['*', /^\/cal\/c\/[^/]+\/[^/]+$/, 'admin', true],

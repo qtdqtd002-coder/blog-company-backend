@@ -114,6 +114,9 @@ function initStore(dataDir) {
     users: createCollection(dataDir, 'users'),
     // 회원 설정(authCfg) — 단일 레코드(id:'cfg') {enforce}. 강제 모드를 재시작 너머로 유지한다.
     authCfg: createCollection(dataDir, 'auth-cfg'),
+    // 업무 관리(work) — 업무 시트 설정·사본(1시간 갱신)과 완료 체크·글 초안. 2026-12-24. 규칙·계약 = src/work.js 머리 주석.
+    work: createCollection(dataDir, 'work'),
+    workmeta: createCollection(dataDir, 'workmeta'),
   };
 }
 

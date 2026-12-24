@@ -26,6 +26,14 @@ New-Item -ItemType Directory -Force $wdst | Out-Null
 Copy-Item (Join-Path $runner 'writer\*') $wdst -Recurse -Force
 Write-Host "✓ 집필 스킬 → $wdst"
 
+# 업무 관리 스킬 — 정본은 비공개 사이트 저장소에 있다(이 저장소는 공개)
+$ysrc = Join-Path (Split-Path -Parent (Split-Path -Parent $runner)) 'BlogPreview\_tools\skill-yeongdo-work'
+if (Test-Path $ysrc) {
+  $ydst = Join-Path $skills 'sseudam-yeongdo-work'
+  New-Item -ItemType Directory -Force $ydst | Out-Null
+  Copy-Item (Join-Path $ysrc '*') $ydst -Recurse -Force
+}
+
 $tpl = Join-Path $skills 'bomding-blog-writer\references\templates'
 New-Item -ItemType Directory -Force $tpl | Out-Null
 Copy-Item (Join-Path $runner 'templates\*') $tpl -Force

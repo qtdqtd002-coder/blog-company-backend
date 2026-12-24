@@ -9,6 +9,7 @@ const reclaim = require('./reclaim');
 
 let task = null;
 let reclaimTask = null;
+let workTask = null;
 
 function start(store) {
   // ---- stale 'processing' 회수 스윕 (상시 동작 — autoGen 과 무관) ----
@@ -29,6 +30,14 @@ function start(store) {
   } else {
     console.error(`[reclaim] 잘못된 cron 식: "${rexpr}" → 회수 스윕 비활성화.`);
   }
+
+  // ---- 업무 관리 시트 갱신 (매시 7분 · 새벽 5시는 전체 탭) — AI 를 부르지 않는다(토큰 0) ----
+  const work = require('./routes').workOf(store);
+  workTask = cron.schedule('7 * * * *', async () => {
+    const full = new Date(Date.now() + 9 * 3600 * 1000).getUTCHours() === 5;
+    const r = await work.sync({ full });
+    if (r.error !== 'config') console.log(`[work] 갱신 — ok=${r.ok} 새 일=${r.added || 0} 읽지 못한 곳=${r.errs || 0}${r.error ? ' ' + r.error : ''}`);
+  });
 
   // ---- 자동 신작 생성 트리거(기존 골격, AUTO_GEN_ENABLED 로 게이트) ----
   const expr = config.scheduler.autoGenCron;
@@ -54,6 +63,7 @@ function start(store) {
 
 function stop() {
   if (task) { task.stop(); task = null; }
+  if (workTask) { workTask.stop(); workTask = null; }
   if (reclaimTask) { reclaimTask.stop(); reclaimTask = null; }
 }
 
